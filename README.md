@@ -93,6 +93,8 @@ python3 compute_migration_dag.py
 
 Step 6: Export the CycloneDX v1.6 CBOM and render tabular audit CSVs
 python3 export_cyclonedx_cbom.py
+# Validate cyclonedx_v1.6_cbom.json against the official CycloneDX v1.6 schema
+python3 validate_cbom.py
 python3 render_cbom_table.py
 
 Base Applications :-
@@ -128,3 +130,8 @@ Contains the 221-row byte-level physical memory deficit audit against NIST FIPS 
 
 Additional file 8 (`cbom_crypto_assets_table.csv`): Produced by `render_cbom_table.py`. 
 Contains the audited cryptographic asset inventory with Quantum Urgency Scores and NIST PQC replacement targets.
+
+Helper & Companion Files:- 
+`crypto_taxonomy.py` provides the explicit mechanism-aware urgency and CycloneDX v1.6 primitive lookup used by `export_cyclonedx_cbom.py`. 
+`validate_cbom.py` validates `cyclonedx_v1.6_cbom.json` against the official CycloneDX v1.6 schema (`bom-1.6.schema.json`). 
+`ccd_graph_edge_annotations.json` preserves all 2,387 raw edge provenance and buffer-deficit records outside CycloneDX's `dependencies[]` array (where edges are grouped into 272 unique source refs for schema compliance).
