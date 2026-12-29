@@ -95,7 +95,8 @@ Step 6: Export the CycloneDX v1.6 CBOM and render tabular audit CSVs
 python3 export_cyclonedx_cbom.py
 python3 render_cbom_table.py
 
-Base Applications
+Base Applications :-
+
 1. jPOS Payment Switch: Open-source ISO 8583 financial transaction router (Java layer).
 
 2. SoftHSM2 (libsofthsm2.so): Open-source OASIS PKCS#11 cryptographic token implementation (C/C++ native layer).
