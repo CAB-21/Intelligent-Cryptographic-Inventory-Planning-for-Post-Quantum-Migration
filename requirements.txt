@@ -1,0 +1,18 @@
+# Graph Learning & Machine Learning
+torch>=2.0.1
+networkx>=3.1
+scikit-learn>=1.3.0
+numpy>=1.24.3
+
+# Static Parsing & AST Analysis
+tree-sitter>=0.20.2
+tree-sitter-languages>=1.8.0
+
+# Dynamic Tracing & eBPF
+bcc>=0.25.0
+
+# Validation, Schema & Serialization
+jsonschema>=4.19.0
+
+# Development & Testing
+pytest>=7.4.0
