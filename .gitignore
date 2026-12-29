@@ -1,4 +1,21 @@
+# External Base Repositories
 jPOS/
 SoftHSMv2/
+
+# Build & Compiled Artefacts
+.gradle/
+*.class
+*.o
+*.so
+
+# Python
 __pycache__/
 *.pyc
+*.pyo
+.venv/
+venv/
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/
