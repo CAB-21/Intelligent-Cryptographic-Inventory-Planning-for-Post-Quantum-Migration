@@ -7,26 +7,26 @@
     "Precision@50": 0.6,
     "Recall@50": 0.1587,
     "Hits@10": 0.0,
-    "Inference_Latency_ms": 23.03
+    "Inference_Latency_ms": 11.48
   },
   "Node-Pair MLP": {
-    "ROC-AUC": 0.984,
-    "PR-AUC": 0.9388,
+    "ROC-AUC": 0.9846,
+    "PR-AUC": 0.9394,
     "Precision@10": 1.0,
     "Recall@10": 0.0529,
     "Precision@50": 1.0,
     "Recall@50": 0.2646,
     "Hits@10": 1.0,
-    "Inference_Latency_ms": 430.23
+    "Inference_Latency_ms": 305.37
   },
   "Heterogeneous Graph Transformer (HGT)": {
-    "ROC-AUC": 0.9884,
-    "PR-AUC": 0.9453,
+    "ROC-AUC": 0.9873,
+    "PR-AUC": 0.9339,
     "Precision@10": 1.0,
     "Recall@10": 0.0529,
-    "Precision@50": 1.0,
-    "Recall@50": 0.2646,
+    "Precision@50": 0.98,
+    "Recall@50": 0.2593,
     "Hits@10": 1.0,
-    "Inference_Latency_ms": 4049.47
+    "Inference_Latency_ms": 3995.29
   }
 }
