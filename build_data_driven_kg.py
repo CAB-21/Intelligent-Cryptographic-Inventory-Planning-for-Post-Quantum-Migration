@@ -3,9 +3,30 @@ import os
 import sys
 import networkx as nx
 from cbom_ontology import (
-    NodeClass, PrimitiveCategory, ProvenanceTier, 
+    NodeClass, PrimitiveCategory, ProvenanceTier,
     QuantumUrgency, CANONICAL_MIGRATION_STRATEGIES
 )
+from crypto_taxonomy import classify_mechanism
+
+_CDX_TO_ONTOLOGY_CATEGORY = {
+    "signature": PrimitiveCategory.ASYMMETRIC_SIGNATURE.value,
+    "block-cipher": PrimitiveCategory.SYMMETRIC_CIPHER.value,
+    "ae": PrimitiveCategory.SYMMETRIC_CIPHER.value,
+    "mac": PrimitiveCategory.MAC.value,
+    "hash": PrimitiveCategory.HASH_DIGEST.value,
+}
+
+
+def _apply_mechanism_taxonomy(result):
+    """Synchronize urgency and category with crypto_taxonomy.py while preserving graph topology."""
+    info, mapped = classify_mechanism(result["canonical_name"])
+    if mapped and info.get("urgency") is not None:
+        result["urgency"] = float(info["urgency"])
+        mapped_cat = _CDX_TO_ONTOLOGY_CATEGORY.get(info.get("cdx_primitive"))
+        if mapped_cat is not None:
+            result["category"] = mapped_cat
+    return result
+
 
 def load_evidence(sast_file, dast_file):
     if not os.path.exists(sast_file) or not os.path.exists(dast_file):
@@ -23,76 +44,76 @@ def classify_canonical_primitive(raw_token):
 
     # 1. RSA Signatures & PKCS#1 Mechanisms
     if any(k in token_u for k in ["RSA", "CKM_RSA", "CKM_SHA256_RSA", "CKM_SHA512_RSA", "CKM_RSA_PKCS"]):
-        return {
+        return _apply_mechanism_taxonomy({
             "canonical_name": "RSA-2048_PKCS#1",
             "category": PrimitiveCategory.ASYMMETRIC_SIGNATURE.value,
             "urgency": QuantumUrgency.CRITICAL_SHOR_BROKEN.value,
             "strategy": "RSA_SIGNATURE"
-        }
+        })
     # 2. ECDSA Signatures
     if "ECDSA" in token_u or token_u.startswith("CKM_ECDSA") or "EC_" in token_u:
-        return {
+        return _apply_mechanism_taxonomy({
             "canonical_name": "ECDSA-P256",
             "category": PrimitiveCategory.ASYMMETRIC_SIGNATURE.value,
             "urgency": QuantumUrgency.CRITICAL_SHOR_BROKEN.value,
             "strategy": "ECDSA_SIGNATURE"
-        }
+        })
     # 3. 3DES / Triple-DES
     if any(k in token_u for k in ["3DES", "DES3", "DES_EDE", "CKM_DES3"]):
-        return {
+        return _apply_mechanism_taxonomy({
             "canonical_name": "3DES-EDE-168",
             "category": PrimitiveCategory.SYMMETRIC_CIPHER.value,
             "urgency": QuantumUrgency.HIGH_LEGACY_BROKEN.value,
             "strategy": "3DES_ENCRYPTION"
-        }
+        })
     # 4. Legacy DES
     if token_u in ["DES", "CKM_DES_CBC", "CKM_DES_ECB", "CKM_DES_KEY_GEN"]:
-        return {
+        return _apply_mechanism_taxonomy({
             "canonical_name": "DES-56",
             "category": PrimitiveCategory.SYMMETRIC_CIPHER.value,
             "urgency": QuantumUrgency.HIGH_LEGACY_BROKEN.value,
             "strategy": "3DES_ENCRYPTION"
-        }
+        })
     # 5. HMAC / MAC
     if "HMAC" in token_u or "KMAC" in token_u:
-        return {
+        return _apply_mechanism_taxonomy({
             "canonical_name": token,
             "category": PrimitiveCategory.MAC.value,
             "urgency": QuantumUrgency.QUANTUM_RESISTANT.value,
             "strategy": None
-        }
+        })
     # 6. Legacy SHA-1 MAC / Digest
     if "SHA1" in token_u or "SHA-1" in token_u or token_u.startswith("CKM_SHA1"):
-        return {
+        return _apply_mechanism_taxonomy({
             "canonical_name": "SHA-1",
             "category": PrimitiveCategory.MAC.value if "MAC" in token_u else PrimitiveCategory.HASH_DIGEST.value,
             "urgency": QuantumUrgency.HIGH_LEGACY_BROKEN.value,
             "strategy": "SHA1_MAC" if "MAC" in token_u else "LEGACY_HASH"
-        }
+        })
     # 7. Legacy MD5
     if "MD5" in token_u or token_u.startswith("CKM_MD5"):
-        return {
+        return _apply_mechanism_taxonomy({
             "canonical_name": "MD5",
             "category": PrimitiveCategory.HASH_DIGEST.value,
             "urgency": QuantumUrgency.HIGH_LEGACY_BROKEN.value,
             "strategy": "LEGACY_HASH"
-        }
+        })
     # 8. Modern Symmetric AES
     if "AES" in token_u or token_u.startswith("CKM_AES"):
-        return {
+        return _apply_mechanism_taxonomy({
             "canonical_name": "AES-256-GCM" if any(k in token_u for k in ["GCM", "256"]) else "AES-128",
             "category": PrimitiveCategory.SYMMETRIC_CIPHER.value,
             "urgency": QuantumUrgency.QUANTUM_RESISTANT.value if ("256" in token_u or "GCM" in token_u) else QuantumUrgency.MEDIUM_GROVER_REDUCE.value,
             "strategy": None
-        }
-    # 9. Modern Hashes (SHA-256 / SHA-384 / SHA-512)
+        })
+    # 9. Modern Hashes & Pre-Hash Signatures (SHA-256 / SHA-384 / SHA-512)
     if any(k in token_u for k in ["SHA256", "SHA-256", "SHA384", "SHA512", "CKM_SHA256", "CKM_SHA512"]):
-        return {
+        return _apply_mechanism_taxonomy({
             "canonical_name": token,
             "category": PrimitiveCategory.HASH_DIGEST.value,
             "urgency": QuantumUrgency.QUANTUM_RESISTANT.value,
             "strategy": None
-        }
+        })
 
     return None
 
@@ -134,7 +155,7 @@ def construct_evidence_driven_graph(sast_records, dast_records):
             b_size = int(alloc_bytes)
             var_name = entry.get("variable_name", "buf")
             b_id = f"Buffer::{file_base}::L{line}::{var_name}_{b_size}B"
-            
+
             if b_id not in static_buffers:
                 G.add_node(
                     b_id,
@@ -201,7 +222,7 @@ def construct_evidence_driven_graph(sast_records, dast_records):
             pid = d.get("pid", 0)
             proc = d.get("process", "unknown")
             rt_id = f"RuntimeEvent::{proc}::{sym}::PID_{pid}::{idx}"
-            
+
             G.add_node(
                 rt_id,
                 node_class=NodeClass.RUNTIME_EVENT.value,
@@ -216,7 +237,7 @@ def construct_evidence_driven_graph(sast_records, dast_records):
             hsm_node = "NativeLibrary::libsofthsm2.so"
             if hsm_node not in G:
                 G.add_node(hsm_node, node_class=NodeClass.SOURCE_NODE.value, layer="Provider_Native_Library")
-            
+
             G.add_edge(rt_id, hsm_node, relation="EXECUTES_IN", provenance=ProvenanceTier.TIER_1_DYNAMIC_OBSERVED.value)
 
             # Link Java Switch caller to runtime execution trace
@@ -235,15 +256,15 @@ def construct_evidence_driven_graph(sast_records, dast_records):
     # Evaluate buffer safety margin ONLY where buffer and primitive share source scope
     for mod_id, crypto_list in scope_to_crypto.items():
         buffers_in_scope = scope_to_buffers.get(mod_id, [])
-        
+
         for c_id in crypto_list:
             c_data = G.nodes[c_id]
             strategy_key = c_data.get("replacement_strategy")
-            
+
             if strategy_key and strategy_key in CANONICAL_MIGRATION_STRATEGIES:
                 strat = CANONICAL_MIGRATION_STRATEGIES[strategy_key]
                 pqc_id = f"PQCTarget::{strat['target']}"
-                
+
                 if pqc_id not in G:
                     G.add_node(
                         pqc_id,
@@ -347,7 +368,7 @@ def main():
         print(f"    • {cls}: {cnt}")
 
     scoped_hazards = [
-        (u, v, d) for u, v, d in G.edges(data=True) 
+        (u, v, d) for u, v, d in G.edges(data=True)
         if d.get("relation") == "SCOPED_BUFFER_DEFICIT_HAZARD"
     ]
     print(f"\n[-] Genuine Scoped Buffer Deficit Hazards: {len(scoped_hazards)} (Scoped to Caller)")
@@ -355,7 +376,7 @@ def main():
         print(f"    [TRUE HAZARD] {u} ──► {v} [Crypto: {d.get('associated_crypto')}] (Deficit: {d.get('deficit_bytes')} B)")
 
     candidate_edges = [
-        (u, v, d) for u, v, d in G.edges(data=True) 
+        (u, v, d) for u, v, d in G.edges(data=True)
         if d.get("relation") == "CANDIDATE_CROSS_LAYER_LINK"
     ]
     print(f"\n[-] Unresolved Candidate Links for GNN Inference: {len(candidate_edges)}")
